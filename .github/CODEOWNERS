@@ -1,0 +1,28 @@
+# Default owner for everything
+* @HelixY2J
+
+/.github/ @HelixY2J
+/SECURITY.md @HelixY2J
+/LICENSE @HelixY2J
+
+/package.json @HelixY2J
+/yarn.lock @HelixY2J
+/kibana.json @HelixY2J
+
+# Per-user LLM API keys 
+/server/saved_objects/ @HelixY2J
+/server/services/credentials/ @HelixY2J
+/server/routes/credentials.routes.ts @HelixY2J
+
+# Code that sends prompts, schema and keys to external LLM providers
+/server/services/providers/ @HelixY2J
+
+# Query execution against Elasticsearch 
+/server/services/execution/ @HelixY2J
+/server/routes/execution.routes.ts @HelixY2J
+
+# MCP path runs under a shared Elasticsearch identity, not the user's
+/server/services/mcp/ @HelixY2J
+
+# Plugin config schema
+/server/config.ts @HelixY2J

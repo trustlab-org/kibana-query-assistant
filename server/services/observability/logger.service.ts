@@ -1,4 +1,4 @@
-import type { Logger } from '@kbn/core/server';
+import type { Logger, LogMeta } from '@kbn/core/server';
 import type { ProviderName } from '../../../common';
 
 // ---------------------------------------------------------------------------
@@ -7,7 +7,8 @@ import type { ProviderName } from '../../../common';
 // All entries share the base fields; each method adds its own payload.
 // ---------------------------------------------------------------------------
 
-interface BaseLogEntry {
+// Extends LogMeta so entries can be passed as Kibana logger meta.
+interface BaseLogEntry extends LogMeta {
   readonly timestamp: string;       // ISO 8601
   readonly requestId: string;
   readonly component: string;

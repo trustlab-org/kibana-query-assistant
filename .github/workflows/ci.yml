@@ -1,0 +1,109 @@
+name: CI
+
+# Changes that touch only these files skip CI. A change that also touches code still runs it.
+on:
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/CODEOWNERS'
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/CODEOWNERS'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Kibana version the plugin is developed and tested against. The Node version comes from this tag's .nvmrc, so the two cannot drift apart.
+  KIBANA_REF: v8.19.12
+  KIBANA_VERSION: 8.19.12
+  PLUGIN_DIR: kibana/plugins/query_copilot
+  # Kibana's pinned caniuse-lite is old enough that Browserslist prints a warning, and plugin-helpers stops the optimizer at the first line it
+  # prints, so no browser bundle gets built. This silences the warning.
+  BROWSERSLIST_IGNORE_OLD_DATA: '1'
+
+jobs:
+  checks:
+    # A Kibana plugin only builds inside a Kibana checkout, and bootstrapping Kibana is the expensive step, so all checks share one job.
+    name: Lint, type-check, test, build
+    # Kibana's bootstrap installs Playwright browsers, and the Playwright version pinned in Kibana 8.19 does not support newer Ubuntu releases.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Check out Kibana
+        uses: actions/checkout@v4
+        with:
+          repository: elastic/kibana
+          ref: ${{ env.KIBANA_REF }}
+          path: kibana
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check out plugin
+        uses: actions/checkout@v4
+        with:
+          path: ${{ env.PLUGIN_DIR }}
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: kibana/.nvmrc
+
+      - name: Install yarn
+        run: npm install -g yarn@1.22.22
+
+      - name: Bootstrap Kibana
+        working-directory: kibana
+        run: yarn kbn bootstrap
+
+      - name: Install plugin dependencies
+        working-directory: ${{ env.PLUGIN_DIR }}
+        run: yarn install --frozen-lockfile
+
+      - name: Lint
+        working-directory: ${{ env.PLUGIN_DIR }}
+        run: >-
+          node ../../node_modules/.bin/eslint
+          --ext .js,.ts,.tsx
+          --ignore-pattern target
+          --ignore-pattern build
+          .
+
+      - name: Type-check
+        working-directory: ${{ env.PLUGIN_DIR }}
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          set +e
+          node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json > "$RUNNER_TEMP/tsc.log" 2>&1
+          status=$?
+          set -e
+          if [ "$status" -gt 2 ]; then cat "$RUNNER_TEMP/tsc.log"; exit "$status"; fi
+          if grep -v '^\.\./\.\./' "$RUNNER_TEMP/tsc.log" | grep 'error TS'; then exit 1; fi
+          echo "No type errors in plugin files."
+
+      - name: Test
+        working-directory: kibana
+        run: node scripts/jest --config plugins/query_copilot/jest.config.js --ci
+
+      - name: Build
+        working-directory: ${{ env.PLUGIN_DIR }}
+        run: |
+          yarn build --kibana-version "$KIBANA_VERSION" --skip-archive
+          test -f build/kibana/queryCopilot/target/public/queryCopilot.plugin.js

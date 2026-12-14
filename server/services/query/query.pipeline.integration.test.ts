@@ -59,10 +59,11 @@ function makeFakeRedis() {
   };
 }
 
-/** Minimal ConfigService stub — CacheService only reads `getRedisConfig().ttl`. */
+/** Minimal ConfigService stub — CacheService reads `getRedisConfig().ttl` and `isCacheEnabled()`. */
 function makeConfig(): ConfigService {
   return {
     getRedisConfig: jest.fn().mockReturnValue({ host: 'localhost', port: 6379, ttl: 300 }),
+    isCacheEnabled: jest.fn().mockReturnValue(true),
   } as unknown as ConfigService;
 }
 
