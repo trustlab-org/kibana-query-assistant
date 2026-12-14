@@ -46,7 +46,7 @@ jobs:
           df -h /
 
       - name: Check out Kibana
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: elastic/kibana
           ref: ${{ env.KIBANA_REF }}
@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out plugin
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: ${{ env.PLUGIN_DIR }}
           persist-credentials: false
